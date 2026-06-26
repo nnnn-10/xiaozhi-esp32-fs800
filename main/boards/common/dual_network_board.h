@@ -4,15 +4,18 @@
 #include "board.h"
 #include "wifi_board.h"
 #include "ml307_board.h"
+#include "fs800_board.h"
 #include <memory>
 
-//enum NetworkType
+// Network type enumeration
+// 0=WiFi, 1=ML307, 2=FS800
 enum class NetworkType {
     WIFI,
-    ML307
+    ML307,
+    FS800
 };
 
-// 双网络板卡类，可以在WiFi和ML307之间切换
+// 双网络板卡类，可以在WiFi和4G模块之间切换
 class DualNetworkBoard : public Board {
 private:
     // 使用基类指针存储当前活动的板卡
@@ -23,18 +26,25 @@ private:
     gpio_num_t ml307_tx_pin_;
     gpio_num_t ml307_rx_pin_;
     gpio_num_t ml307_dtr_pin_;
-    
+
+    // FS800的引脚配置
+    gpio_num_t fs800_tx_pin_;
+    gpio_num_t fs800_rx_pin_;
+    gpio_num_t fs800_power_pin_;
+
+    // 初始化当前网络类型对应的板卡
+    void InitializeCurrentBoard();
+
+protected:
     // 从Settings加载网络类型
     NetworkType LoadNetworkTypeFromSettings(int32_t default_net_type);
     
     // 保存网络类型到Settings
     void SaveNetworkTypeToSettings(NetworkType type);
-
-    // 初始化当前网络类型对应的板卡
-    void InitializeCurrentBoard();
  
 public:
-    DualNetworkBoard(gpio_num_t ml307_tx_pin, gpio_num_t ml307_rx_pin, gpio_num_t ml307_dtr_pin = GPIO_NUM_NC, int32_t default_net_type = 1);
+    DualNetworkBoard(gpio_num_t ml307_tx_pin, gpio_num_t ml307_rx_pin, gpio_num_t ml307_dtr_pin = GPIO_NUM_NC, int32_t default_net_type = 1,
+                     gpio_num_t fs800_tx_pin = GPIO_NUM_NC, gpio_num_t fs800_rx_pin = GPIO_NUM_NC, gpio_num_t fs800_power_pin = GPIO_NUM_NC);
     virtual ~DualNetworkBoard() = default;
  
     // 切换网络类型

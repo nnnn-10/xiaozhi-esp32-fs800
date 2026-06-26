@@ -16,7 +16,6 @@
 #include <driver/gpio.h>
 #include <arpa/inet.h>
 #include <font_awesome.h>
-#include "PA_EN.h"
 
 #define TAG "Application"
 
@@ -162,8 +161,6 @@ void Application::Initialize() {
     // Update the status bar immediately to show the network state
     display->UpdateStatusBar(true);
 
-    init_PA_gpio();//音频PA引脚初始化
-    PA_gpio_pull(1);//拉高
 }
 
 void Application::Run() {
@@ -411,6 +408,10 @@ void Application::CheckNewVersion() {
 
         esp_err_t err = ota_->CheckVersion();
         if (err != ESP_OK) {
+            if (err == ESP_ERR_NOT_SUPPORTED) {
+                ESP_LOGI(TAG, "HTTP not supported on this network, skip version check");
+                return;
+            }
             retry_count++;
             if (retry_count >= MAX_RETRY) {
                 ESP_LOGE(TAG, "Too many retries, exit version check");
@@ -486,8 +487,15 @@ void Application::InitializeProtocol() {
     } else if (ota_->HasWebsocketConfig()) {
         protocol_ = std::make_unique<WebsocketProtocol>();
     } else {
-        ESP_LOGW(TAG, "No protocol specified in the OTA config, using MQTT");
-        protocol_ = std::make_unique<MqttProtocol>();
+        // FS800 only supports WebSocket (TCP transparent mode)
+        std::string board_type = board.GetBoardType();
+        if (board_type == "fs800") {
+            ESP_LOGI(TAG, "FS800 network, using WebSocket");
+            protocol_ = std::make_unique<WebsocketProtocol>();
+        } else {
+            ESP_LOGW(TAG, "No protocol specified in the OTA config, using MQTT");
+            protocol_ = std::make_unique<MqttProtocol>();
+        }
     }
 
     protocol_->OnConnected([this]() {
@@ -1132,4 +1140,3 @@ void Application::ResetProtocol() {
         protocol_.reset();
     });
 }
-

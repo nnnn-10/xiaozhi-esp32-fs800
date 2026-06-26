@@ -56,6 +56,10 @@ std::unique_ptr<Http> Ota::SetupHttp() {
     auto& board = Board::GetInstance();
     auto network = board.GetNetwork();
     auto http = network->CreateHttp(0);
+    if (!http) {
+        ESP_LOGW(TAG, "HTTP not supported by network");
+        return nullptr;
+    }
     auto user_agent = SystemInfo::GetUserAgent();
     http->SetHeader("Activation-Version", has_serial_number_ ? "2" : "1");
     http->SetHeader("Device-Id", SystemInfo::GetMacAddress().c_str());
@@ -89,6 +93,10 @@ esp_err_t Ota::CheckVersion() {
     }
 
     auto http = SetupHttp();
+    if (!http) {
+        ESP_LOGW(TAG, "HTTP not supported by network, skip version check");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
 
     std::string data = board.GetSystemInfoJson();
     std::string method = data.length() > 0 ? "POST" : "GET";
@@ -469,6 +477,10 @@ esp_err_t Ota::Activate() {
     }
 
     auto http = SetupHttp();
+    if (!http) {
+        ESP_LOGW(TAG, "HTTP not supported by network, cannot activate");
+        return ESP_FAIL;
+    }
 
     std::string data = GetActivationPayload();
     http->SetContent(std::move(data));
